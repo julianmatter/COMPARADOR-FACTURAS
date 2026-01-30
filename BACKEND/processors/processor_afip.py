@@ -65,6 +65,7 @@ class ProcessorAFIP:
             "Fecha",
             "Tipo",
             "Denominación Emisor",
+            "Punto de Venta",
             "Número Hasta",
             "Tipo Cambio",
             "Moneda",
@@ -87,13 +88,32 @@ class ProcessorAFIP:
     #** Método para procesar el número de factura:
     def _procesar_numero_factura(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Asegura que el número de factura tenga siempre 8 dígitos (zfill(8)).
+        Construye el ID de factura AFIP como TEXTO:
+        'PPPP-NNNNNNNN' a partir de:
+        - 'Punto de Venta'
+        - 'Número Hasta'
         """
-        if "Número Hasta" not in df.columns:
-            print(Fore.RED + "No existe la columna 'Número Hasta' en el DataFrame AFIP." + Fore.RESET)
-            return df
-        df["Número Hasta"] = df["Número Hasta"].astype(str).str.zfill(8)
-        #*** Devolver DataFrame Procesado:
+        cols_req = ["Punto de Venta", "Número Hasta"]
+        for col in cols_req:
+            if col not in df.columns:
+                print(Fore.RED + f"No existe la columna '{col}' en el DataFrame AFIP." + Fore.RESET)
+                return df
+        #*** Normalizar Punto de Venta
+        df["Punto de Venta"] = (
+            df["Punto de Venta"]
+            .astype(str)
+            .str.replace(r"\D", "", regex=True)
+            .str.zfill(4)
+        )
+        #*** Normalizar Número de factura
+        df["Número Hasta"] = (
+            df["Número Hasta"]
+            .astype(str)
+            .str.replace(r"\D", "", regex=True)
+            .str.zfill(8)
+        )
+        #*** Construir ID de Factura (texto)
+        df["Numero_Factura"] = df["Punto de Venta"] + "-" + df["Número Hasta"]
         return df
     
     #** Metodo para procesar el Total del IVA:
@@ -144,25 +164,44 @@ class ProcessorAFIP:
         """
         Clasifica la factura según su tipo (A, B, C, etc.).
         Aplica un mapeo de valores del campo 'Tipo' a códigos internos.
-        Si el valor no está mapeado, conserva el original.
+        Para tipos "Operación Sujeta a Retención", además agrega una observación.
         """
         if "Tipo" not in df.columns:
             print(Fore.RED + "No existe la columna 'Tipo' en el DataFrame AFIP." + Fore.RESET)
             return df
-        #*** Diccionario de transformación
+        #*** Asegurar que exista Observaciones (por si el orden del pipeline cambia)
+        if "Observaciones" not in df.columns:
+            df["Observaciones"] = ""
+        #*** Tipos especiales que requieren observación
+        tipos_retencion = {
+            "51 - Factura A con leyenda Operación Sujeta a Retención",
+            "53 - Nota de Crédito A con leyenda Operación Sujeta a Retención",
+        }
+        #*** Marcar filas con retención
+        mask_ret = df["Tipo"].isin(tipos_retencion)
+        #**** Diccionario de transformación
         mapa_tipos = {
             "1 - Factura A": "FA",
             "2 - Nota de Débito A": "NDA",
-            "6 - Factura B": "FB",
-            "11 - Factura C": "FC",
-            "15 - Recibo C": "RC",
             "3 - Nota de Crédito A": "NCA",
+            "6 - Factura B": "FB",
+            "8 - Nota de Crédito B": "NCB",
+            "11 - Factura C": "FC",
             "13 - Nota de Crédito C": "NCC",
-            
+            "15 - Recibo C": "RC",
+            # Nuevos tipos:
+            "51 - Factura A con leyenda Operación Sujeta a Retención": "FAL",
+            "53 - Nota de Crédito A con leyenda Operación Sujeta a Retención": "NCAL",
         }
-        #*** Aplicar transformación pero preservando valores originales si no hay mapeo
+        #**** Aplicar mapeo (conserva original si no está mapeado)
         df["Tipo"] = df["Tipo"].apply(lambda x: mapa_tipos.get(x, x))
-        #*** Devolver DataFrame Procesado:
+        #**** Agregar observación en las filas con retención (sin pisar texto existente)
+        if mask_ret.any():
+            suf = " Operación Sujeta a Retención"
+            obs = df.loc[mask_ret, "Observaciones"].fillna("").astype(str)
+            df.loc[mask_ret, "Observaciones"] = obs.apply(
+                lambda s: (s + suf) if (s.strip() and suf.strip() not in s) else (s + suf if suf.strip() not in s else s)
+            )
         return df
 
     #** Metodo para eliminar columnas:
@@ -172,7 +211,7 @@ class ProcessorAFIP:
         Columnas eliminadas: 'Tipo Cambio', 'Moneda', 'Imp. Total'.
         Si alguna no existe, se ignora sin error.
         """
-        columnas_a_eliminar = ["Tipo Cambio", "Moneda", "Imp. Total", "Tipo Doc. Emisor"]
+        columnas_a_eliminar = ["Tipo Cambio", "Moneda", "Imp. Total", "Tipo Doc. Emisor", "Número Hasta", "Punto de Venta"]
         #*** Determinar cuáles existen realmente
         existentes = [c for c in columnas_a_eliminar if c in df.columns]
         faltantes = [c for c in columnas_a_eliminar if c not in df.columns]
@@ -191,7 +230,7 @@ class ProcessorAFIP:
         """
         #*** Diccionario de renombrado
         columnas_renombrar = {
-            "Número Hasta": "Numero",
+            "Numero_Factura": "Numero",
             "Nro. Doc. Emisor": "CUIT",
         }
         #*** Filtrar solo las que realmente existen
@@ -264,12 +303,13 @@ class ProcessorAFIP:
         #*** Definir orden sugerido general
         orden_columnas = [
             "CUIT",
-            "Numero",
-            "Tipo",
             "Fecha",
+            "Tipo",
+            "Numero",
             "Denominación Emisor",
-            "Total IVA",
             "Total",
+            "Total IVA",
+            "Observaciones",
         ]
         #*** Detectar columnas existentes
         columnas_existentes = [c for c in orden_columnas if c in df.columns]

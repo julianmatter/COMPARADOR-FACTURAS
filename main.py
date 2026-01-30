@@ -5,7 +5,7 @@ from colorama import Fore
 
 #*** Versión del Software:
 #**** Establecer version:
-VERSION = "2.0.0"  # last-update: candidatos de edicion.
+VERSION = "3.0.0"  # nuevo formato de comparación.
 #**** Mostrar version en consola:
 print(f"{Fore.CYAN}Comparador Facturas FLEXIO - {Fore.YELLOW}Versión {VERSION}" + Fore.RESET)
 

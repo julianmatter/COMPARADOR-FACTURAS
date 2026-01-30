@@ -113,8 +113,8 @@ class ProcessorAQUA:
         #*** Asegurar tipo string y eliminar espacios
         df["Comprobante"] = df["Comprobante"].astype(str).str.strip()
         #*** Procesar Tipo y Número
-        df["Tipo"] = df["Comprobante"].apply(self.__procesar_tipo)
-        df["Numero"] = df["Comprobante"].apply(self.__procesar_numero)
+        df["Tipo"] = df["Comprobante"].apply(self.__procesar_tipo_factura)
+        df["Numero"] = df["Comprobante"].apply(self.__procesar_numero_factura)
         #*** Devolver DataFrame Procesado:
         return df
     
@@ -206,7 +206,6 @@ class ProcessorAQUA:
         return df
     
     #** Metodo para ordenar data frame:
-    #** Metodo para ordenar data frame:
     def _ordenar_df(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         Orquesta la ordenación general del DataFrame:
@@ -222,7 +221,7 @@ class ProcessorAQUA:
     
     #* METODOS AUXILIARES:
     #** Metodo auxiliar para procesar Tipo:
-    def __procesar_tipo(self, comprobante: str) -> str:
+    def __procesar_tipo_factura(self, comprobante: str) -> str:
         """
         Extrae los primeros 6 caracteres del comprobante y los transforma
         según el mapeo establecido. Si no coincide, mantiene el valor original.
@@ -239,25 +238,25 @@ class ProcessorAQUA:
         #*** Retornar el valor mapeado o el original
         return mapa_tipos.get(prefijo, prefijo)
 
-    #** Metodo auxiliar para procesar Número (placeholder para futuro):
-    def __procesar_numero(self, comprobante: str) -> str:
+    #** Metodo auxiliar para procesar Numero_Factura (PPPP-NNNNNNNN):
+    def __procesar_numero_factura(self, comprobante: str):
         """
-        Extrae los últimos 8 dígitos numéricos del texto del comprobante.
-        Ejemplo:
-            'Fact A 000700016686' -> '00016686'
-        Si no se encuentran dígitos, devuelve cadena vacía.
+        Devuelve el Numero_Factura como TEXTO en formato:
+        'PPPP-NNNNNNNN' a partir de los dígitos del comprobante.
+        Ej:
+        'Fact A 000300013837' -> '0003-00013837'
+        'Fact A 27-31067'     -> '0027-00031067'  (si viniera sucio)
         """
         if not isinstance(comprobante, str):
-            return ""
-        #*** Extraer todos los dígitos
-        solo_numeros = ''.join([c for c in comprobante if c.isdigit()])
-        #*** Tomar los últimos 8 (rellenando con ceros si hay menos)
-        if len(solo_numeros) >= 8:
-            return solo_numeros[-8:]
-        elif len(solo_numeros) > 0:
-            return solo_numeros.zfill(8)
-        else:
-            return ""
+            return pd.NA
+        solo_numeros = "".join(c for c in comprobante if c.isdigit())
+        if not solo_numeros:
+            return pd.NA
+        # Tomamos PV+NRO: 12 dígitos (4 + 8)
+        ultimos_12 = solo_numeros[-12:] if len(solo_numeros) >= 12 else solo_numeros.zfill(12)
+        pv = ultimos_12[:4].zfill(4)
+        nro = ultimos_12[4:].zfill(8)
+        return f"{pv}-{nro}"
     
     #** Metodo auxiliar: ordenar registros
     def __ordenar_registros(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -306,8 +305,9 @@ class ProcessorAQUA:
             "Tipo",
             "Fecha",
             "Proveedor",
-            "Total IVA",
             "Total",
+            "Total IVA",
+            "Observaciones",
         ]
         #*** Detectar columnas existentes
         columnas_existentes = [c for c in orden_columnas if c in df.columns]

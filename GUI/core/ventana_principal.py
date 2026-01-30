@@ -58,6 +58,44 @@ class VentanaPrincipal(ctk.CTk):
         """
         self.footer.place_forget()
     
+    #** Estado procesamiento (UI)
+    #*** Iniciar Procesamiento:
+    @safe_call()
+    def iniciar_procesamiento(self, texto_footer: str = "Procesando..."):
+        """
+        ---
+        """
+        self.boton_procesar.configure(state="disabled")
+        self.boton_manual.configure(state="disabled")
+        #**** Mostrar Progress Bar:
+        self.progress.pack(pady=(6, 0))
+        self.progress.start()
+        #**** Footer
+        self.mostrar_footer(texto_footer, color_texto="#6b7280")
+    
+    #*** Finalizar Procesamiento:
+    @safe_call()
+    def finalizar_procesamiento(self, texto_footer: str = "Proceso finalizado ✅"):
+        """
+        ---
+        """
+        #**** Detener Progress Bar
+        self.progress.stop()
+        self.progress.pack_forget()
+        #**** Activar Boton de Procesamiento:
+        self.boton_procesar.configure(state="normal")
+        self.boton_manual.configure(state="normal")
+        #**** Mostrar Footer:
+        self.mostrar_footer(texto_footer, color_texto="#10b981")
+
+    #** Estado: actualizar texto del footer durante el proceso
+    @safe_call()
+    def actualizar_estado(self, texto: str, color_texto: str = "#6b7280"):
+        """
+        ---
+        """
+        self.mostrar_footer(texto, color_texto=color_texto)
+    
     #** Metodo para mostrar mensaje:
     @safe_call()
     def mostrar_mensaje(self, texto: str, tipo: str = "info", titulo: str = None):
@@ -116,7 +154,7 @@ class VentanaPrincipal(ctk.CTk):
         """
         #*** Titulo de la Ventana Grafica:
         ctk.set_appearance_mode("light")
-        self.title(f"Presupuestos FLEXIO {version}")
+        self.title(f"Facturas ARCA/AQUA {version}")
         #*** Icono de la Ventana Grafica:
         # self.iconbitmap(r"resources\images\flexio.ico")
         #*** Dimensiones de la Ventana:
@@ -128,39 +166,64 @@ class VentanaPrincipal(ctk.CTk):
     #** Metodo de Configuracion del Cuerpo Principal:
     def __config_cuerpo_principal(self):
         """
-        Crea el cuerpo principal de la interfaz con un solo botón centrado.
+        Crea el cuerpo principal con título, botones y feedback de estado.
         """
-        #*** Frame contenedor central
-        frame_central = ctk.CTkFrame(self, fg_color="transparent")
-        frame_central.pack(expand=True)
-        #*** Botón principal
+        frame = ctk.CTkFrame(self, fg_color="transparent")
+        frame.pack(expand=True, fill="both", padx=18, pady=14)
+        #**** Header
+        self.lbl_titulo = ctk.CTkLabel(
+            frame,
+            text="Comparador de Facturas ARCA / AQUA",
+            font=("Arial", 18, "bold"),
+            text_color="#1f2937",
+        )
+        self.lbl_titulo.pack(pady=(0, 2))
+        self.lbl_subtitulo = ctk.CTkLabel(
+            frame,
+            text="Genera un Excel con comparación de facturas entre sistemas.",
+            font=("Arial", 12),
+            text_color="#6b7280",
+        )
+        self.lbl_subtitulo.pack(pady=(0, 12))
+        #**** Botón principal
         self.boton_procesar = ctk.CTkButton(
-            master=frame_central,
+            master=frame,
             text="Procesar",
-            width=200,
-            height=50,
+            width=220,
+            height=46,
             font=("Arial", 16, "bold"),
             corner_radius=12,
-            fg_color="#2E86DE",      # azul moderno
-            hover_color="#1B4F72",   # azul más oscuro al pasar el mouse
+            fg_color="#2E86DE",
+            hover_color="#1B4F72",
         )
-        self.boton_procesar.pack(pady=10)
-
-    #** Metodo para configurar footer de la ventana principal:
-    def __config_footer(self):
-        """
-        Crea un footer discreto en la parte inferior izquierda de la ventana principal.
-        Por defecto está oculto, y se puede mostrar/ocultar dinámicamente.
-        """
+        self.boton_procesar.pack(pady=(0, 10))
+        # Acciones secundarias
+        acciones = ctk.CTkFrame(frame, fg_color="transparent")
+        acciones.pack(pady=(0, 10))
+        self.boton_manual = ctk.CTkButton(
+            master=acciones,
+            text="Manual",
+            width=110,
+            height=34,
+            corner_radius=10,
+            fg_color="#10b981",
+            hover_color="#059669",
+        )
+        self.boton_manual.grid(row=0, column=0, padx=6)
+        #**** Progreso (indeterminado)
+        self.progress = ctk.CTkProgressBar(frame, width=320)
+        self.progress.set(0)
+        self.progress.pack(pady=(6, 0))
+        self.progress.pack_forget()  # oculto por defecto
+        #**** Footer
         self.footer = ctk.CTkLabel(
-            master=self,
-            text="",  # Texto inicial vacío
-            font=("Segoe UI", 9, "italic"),
+            self,
+            text="",
+            font=("Arial", 11),
             text_color="#888888",
             fg_color="transparent",
-            anchor="w"
         )
-    
+
     #** Vincular Controladores Cuerpo Principal:
     def __vincular_ctrl_ventana_ppal(self):
         """
@@ -172,3 +235,5 @@ class VentanaPrincipal(ctk.CTk):
         self.boton_procesar.configure(
             command=self.ctrl_ventana_ppal.procesar
         )
+        #*** Vincular botón Manual
+        self.boton_manual.configure(command=self.ctrl_ventana_ppal.abrir_manual)
