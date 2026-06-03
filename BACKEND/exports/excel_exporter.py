@@ -91,7 +91,7 @@ class ExcelExporter:
             wb=wb,
             df=df_comp_aqua,
             sheet_name="comparacion_facturas",
-            start_cell="J3",
+            start_cell="N3",
             incluir_headers=False,
         )
         # 3.3.3 Actualizar tablas (expandir rangos)
@@ -203,7 +203,7 @@ class ExcelExporter:
         self._update_table_after_append(
             ws=ws,
             table_name="tbl_AQUA",
-            anchor_col_letter="J",
+            anchor_col_letter="N",
         )
         #**** COMPARACIONES
         self._update_table_after_append(

@@ -39,6 +39,8 @@ class ProcessorAFIP:
         df = self._filtrar_columnas_iniciales(df)
         #**** Procesar Numero Factura:
         df = self._procesar_numero_factura(df)
+        #**** Procesar NetO.
+        df = self._procesar_neto(df)
         #**** Procesar Total IVA:
         df = self._procesar_total_iva(df)
         #**** Procesar Total:
@@ -51,6 +53,7 @@ class ProcessorAFIP:
         df = self._renombrar_columnas(df)
         #**** Ordenacion Final:
         df = self._ordenar_df(df)
+        print(df.columns)
         #*** Devolver DataFrame:
         return df
     
@@ -69,6 +72,7 @@ class ProcessorAFIP:
             "Número Hasta",
             "Tipo Cambio",
             "Moneda",
+            "Neto Gravado Total",
             "Total IVA",
             "Imp. Total",
             "Tipo Doc. Emisor",
@@ -114,6 +118,23 @@ class ProcessorAFIP:
         )
         #*** Construir ID de Factura (texto)
         df["Numero_Factura"] = df["Punto de Venta"] + "-" + df["Número Hasta"]
+        return df
+    
+    #** Metodo para procesar el Neto:
+    def _procesar_neto(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Calcula el monto de 'Neto' en pesos, aplicando el tipo de cambio correspondiente.
+        Usa como origen la columna AFIP 'Neto Gravado Total'.
+        """
+        if "Neto Gravado Total" not in df.columns:
+            print(Fore.RED + "No existe la columna 'Neto Gravado Total' en el DataFrame AFIP. Se creará con valor 0.0." + Fore.RESET)
+            df["Neto Gravado Total"] = 0.0
+        if "Tipo Cambio" not in df.columns:
+            print(Fore.LIGHTBLACK_EX + "(No existe la columna 'Tipo Cambio'; se asume valor 1.)" + Fore.RESET)
+            df["Tipo Cambio"] = 1
+        df["Neto Gravado Total"] = pd.to_numeric(df["Neto Gravado Total"], errors="coerce").fillna(0.0)
+        df["Tipo Cambio"] = pd.to_numeric(df["Tipo Cambio"], errors="coerce").fillna(1.0)
+        df["Neto"] = df["Neto Gravado Total"] * df["Tipo Cambio"]
         return df
     
     #** Metodo para procesar el Total del IVA:
@@ -211,7 +232,7 @@ class ProcessorAFIP:
         Columnas eliminadas: 'Tipo Cambio', 'Moneda', 'Imp. Total'.
         Si alguna no existe, se ignora sin error.
         """
-        columnas_a_eliminar = ["Tipo Cambio", "Moneda", "Imp. Total", "Tipo Doc. Emisor", "Número Hasta", "Punto de Venta"]
+        columnas_a_eliminar = ["Tipo Cambio", "Moneda", "Imp. Total", "Tipo Doc. Emisor", "Número Hasta", "Punto de Venta", "Neto Gravado Total"]
         #*** Determinar cuáles existen realmente
         existentes = [c for c in columnas_a_eliminar if c in df.columns]
         faltantes = [c for c in columnas_a_eliminar if c not in df.columns]
@@ -307,8 +328,9 @@ class ProcessorAFIP:
             "Tipo",
             "Numero",
             "Denominación Emisor",
-            "Total",
+            "Neto",
             "Total IVA",
+            "Total",
             "Observaciones",
         ]
         #*** Detectar columnas existentes

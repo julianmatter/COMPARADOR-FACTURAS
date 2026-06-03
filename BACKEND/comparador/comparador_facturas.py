@@ -126,17 +126,27 @@ class ComparadorDataFramesFacturas:
     def _postprocesar_join(self, df_join: pd.DataFrame) -> pd.DataFrame:
         """
         Prepara el DF del LEFT JOIN para exportación.
-        Deja solo columnas AFIP relevantes y en el orden requerido.
+        Deja columnas AFIP y AQUA relevantes en el orden requerido.
         """
         #*** Columnas objetivo:
         columnas_export = [
             #**** Columnas de AFIP:
-            "Numero_AFIP", "Tipo_AFIP", "Fecha_AFIP", 
-            "Denominación Emisor_AFIP", "Total_AFIP",
-            #**** Columnas AQUA:
-            "Numero_AQUA", "Tipo_AQUA", "Fecha_AQUA", 
-            "Proveedor_AQUA", "Total_AQUA",
-            ]
+            "Numero_AFIP",
+            "Tipo_AFIP",
+            "Fecha_AFIP",
+            "Denominación Emisor_AFIP",
+            "Neto_AFIP",
+            "Total IVA_AFIP",
+            "Total_AFIP",
+            #**** Columnas de AQUA:
+            "Numero_AQUA",
+            "Tipo_AQUA",
+            "Fecha_AQUA",
+            "Proveedor_AQUA",
+            "Neto_AQUA",
+            "Total IVA_AQUA",
+            "Total_AQUA",
+        ]
         #*** Validar existencia:
         for col in columnas_export:
             if col not in df_join.columns:
@@ -150,10 +160,20 @@ class ComparadorDataFramesFacturas:
     @safe_call()
     def _postprocesar_sobrantes_aqua(self, df_sobrantes_aqua: pd.DataFrame) -> pd.DataFrame:
         """
-        Pequeño procesamiento del DF sobrantes antes de devolverlo.
+        Prepara el DF de sobrantes AQUA para exportación.
         """
-        # Quitar columnas que no aportan valor en el reporte de sobrantes.
-        # errors='ignore' evita fallar si alguna columna no existe.
-        cols_a_eliminar = ["Total IVA", "CUIT"]
-        df_out = df_sobrantes_aqua.drop(columns=cols_a_eliminar, errors="ignore")
-        return df_out
+        columnas_export = [
+            "CUIT",
+            "Numero",
+            "Tipo",
+            "Fecha",
+            "Proveedor",
+            "Neto",
+            "Total IVA",
+            "Total",
+            "Observaciones",
+        ]
+        for col in columnas_export:
+            if col not in df_sobrantes_aqua.columns:
+                df_sobrantes_aqua[col] = pd.NA
+        return df_sobrantes_aqua[columnas_export].copy()

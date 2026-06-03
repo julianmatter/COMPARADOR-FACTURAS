@@ -15,3 +15,7 @@ build/
 # Ignorar archivos cache en python
 __pycache__/
 *.pyc
+
+# Ignorar carpetas de trabajo
+inbox/
+exportaciones/

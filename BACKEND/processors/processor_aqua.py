@@ -39,6 +39,8 @@ class ProcessorAQUA:
         df = self._procesar_comprobante(df)
         #**** Procesar CUIT:
         df = self._procesar_cuit(df)
+        #**** Procesar Importe Neto:
+        self._procesar_neto(df)
         #**** Procesar Importe IVA:
         df = self._procesar_iva(df)
         #**** Procesar Importe:
@@ -65,6 +67,9 @@ class ProcessorAQUA:
             "Comprobante",
             "Proveedor",
             "CUIT",
+            "Gravado 10.5%",
+            "Gravado 21%",
+            "Gravado 27%",
             "IVA 10.5%",
             "IVA 21%",
             "IVA 27%",
@@ -133,6 +138,27 @@ class ProcessorAQUA:
         #*** Devolver DataFrame Procesado:
         return df
 
+    #** Metodo para procesar campos gravados:
+    def _procesar_neto(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Calcula el campo 'Neto' como la suma de las columnas
+        'Gravado 10.5%', 'Gravado 21%' y 'Gravado 27%'.
+        Si alguna columna no existe o tiene valores vacíos, se reemplaza por 0.0.
+        """
+        columnas_gravado = ["Gravado 10.5%", "Gravado 21%", "Gravado 27%"]
+        #*** Inicializar las columnas faltantes con 0.0
+        for col in columnas_gravado:
+            if col not in df.columns:
+                print(Fore.LIGHTBLACK_EX + f"(No se encontró la columna '{col}', se completará con 0.0)" + Fore.RESET)
+                df[col] = 0.0
+            else:
+                df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        #*** Calcular Neto
+        df["Neto"] = df["Gravado 10.5%"] + df["Gravado 21%"] + df["Gravado 27%"]
+        df["Neto"] = df["Neto"].abs()
+        #*** Devolver Data Frame Procesado:
+        return df
+    
     #** Metodo para procesar campos de IVA:
     def _procesar_iva(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -178,7 +204,7 @@ class ProcessorAQUA:
         Columnas eliminadas: 'Comprobante'.
         Si alguna no existe, se ignora sin error.
         """
-        columnas_a_eliminar = ["Comprobante", "IVA 10.5%", "IVA 21%", "IVA 27%"]
+        columnas_a_eliminar = ["Comprobante", "IVA 10.5%", "IVA 21%", "IVA 27%", "Gravado 10.5%", "Gravado 21%", "Gravado 27%"]
         #*** Determinar cuáles existen realmente
         existentes = [c for c in columnas_a_eliminar if c in df.columns]
         faltantes = [c for c in columnas_a_eliminar if c not in df.columns]
@@ -233,6 +259,7 @@ class ProcessorAQUA:
             "Fact A": "FA",
             "Fact C": "FC",
             "Cred A": "NCA",
+            "Cred C": "NCC",
             "Deb A": "NDA",
         }
         #*** Retornar el valor mapeado o el original
@@ -305,8 +332,9 @@ class ProcessorAQUA:
             "Tipo",
             "Fecha",
             "Proveedor",
-            "Total",
+            "Neto",
             "Total IVA",
+            "Total",
             "Observaciones",
         ]
         #*** Detectar columnas existentes
